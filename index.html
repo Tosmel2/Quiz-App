@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuizCraft — Interactive Learning Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface2: #f4f6fc;
+    --surface3: #e8ecf8;
+    --border: rgba(43,69,156,0.14);
+    --border2: rgba(43,69,156,0.24);
+    --text: #17244f;
+    --muted: #5a648a;
+    --accent: #F36D28;
+    --accent2: #2B459C;
+    --accent3: #f0806a;
+    --accent4: #137a64;
+    --red: #c93434;
+    --yellow: #8a6100;
+    --serif: 'Fraunces', serif;
+    --sans: 'DM Sans', sans-serif;
+    --r: 14px;
+    --r2: 20px;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── GLOW BLOBS ── */
+  .glow {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.08;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .glow-1 { width: 600px; height: 600px; background: var(--accent2); top: -200px; left: -200px; }
+  .glow-2 { width: 500px; height: 500px; background: var(--accent); bottom: -150px; right: -150px; }
+  .glow-3 { width: 350px; height: 350px; background: var(--accent3); top: 40%; left: 60%; }
+
+  /* ── LAYOUT ── */
+  .app { position: relative; z-index: 1; min-height: 100vh; }
+  .screen { display: none; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; }
+  .screen.active { display: flex; }
+  .container { width: 100%; max-width: 780px; }
+  .container-sm { width: 100%; max-width: 520px; }
+  .container-lg { width: 100%; max-width: 1000px; }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--r2);
+    padding: 2rem;
+  }
+  .card-sm { padding: 1.25rem 1.5rem; }
+  .glass {
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(20px);
+  }
+
+  /* ── TYPOGRAPHY ── */
+  .display { color: var(--accent2);
+    font-family: var(--serif);
+    font-size: clamp(2.4rem, 5vw, 3.6rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .display em { font-style: italic; color: var(--accent); }
+  .heading { color: var(--accent2); font-family: var(--serif); font-size: 1.6rem; font-weight: 500; }
+  .label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .body { font-size: 0.95rem; line-height: 1.7; color: var(--muted); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--sans); font-size: 0.9rem; font-weight: 500;
+    padding: 0.75rem 1.5rem; border-radius: 100px; border: none;
+    cursor: pointer; transition: all 0.2s; text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #17244f; }
+  .btn-primary:hover { background: #ff8344; transform: translateY(-1px); box-shadow: 0 8px 32px rgba(243,109,40,0.3); }
+  .btn-secondary { background: var(--surface3); color: var(--text); border: 1px solid var(--border2); }
+  .btn-secondary:hover { background: var(--surface2); border-color: var(--border2); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+  .btn-danger { background: rgba(240,90,90,0.15); color: var(--red); border: 1px solid rgba(240,90,90,0.25); }
+  .btn-danger:hover { background: rgba(240,90,90,0.25); }
+  .btn-lg { padding: 1rem 2rem; font-size: 1rem; }
+  .btn-sm { padding: 0.5rem 1rem; font-size: 0.82rem; }
+  .btn-icon { padding: 0.6rem; border-radius: 10px; width: 38px; height: 38px; justify-content: center; }
+  .btn:active { transform: scale(0.97); }
+
+  /* ── FORM ── */
+  .form-group { margin-bottom: 1.25rem; }
+  .form-label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.4rem; font-weight: 500; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 10px; padding: 0.7rem 1rem;
+    color: var(--text); font-family: var(--sans); font-size: 0.92rem;
+    transition: border 0.2s; outline: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 3px rgba(43,69,156,0.18);
+  }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-select { cursor: pointer; }
+  .form-select option { background: var(--surface2); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  /* ── BADGE ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 0.72rem; font-weight: 600; padding: 3px 10px;
+    border-radius: 100px; letter-spacing: 0.04em;
+  }
+  .badge-green { background: rgba(94,207,181,0.15); color: var(--accent4); }
+  .badge-purple { background: rgba(43,69,156,0.1); color: #2B459C; }
+  .badge-yellow { background: rgba(240,192,96,0.15); color: var(--yellow); }
+  .badge-red { background: rgba(240,90,90,0.15); color: var(--red); }
+  .badge-accent { background: rgba(243,109,40,0.15); color: var(--accent); }
+
+  /* ── NAV ── */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.9); backdrop-filter: blur(20px);
+  }
+  .nav-logo { color: var(--accent2); font-family: var(--serif); font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .nav-logo span { color: var(--accent); }
+  .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+
+  /* ── TABS ── */
+  .tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: 12px; padding: 4px; }
+  .tab {
+    flex: 1; padding: 0.6rem 1rem; border-radius: 9px; border: none;
+    cursor: pointer; font-family: var(--sans); font-size: 0.87rem; font-weight: 500;
+    transition: all 0.2s; color: var(--muted); background: transparent;
+  }
+  .tab.active { background: var(--surface3); color: var(--text); }
+
+  /* ── DIVIDER ── */
+  .divider { height: 1px; background: var(--border); margin: 1.5rem 0; }
+  hr { border: none; border-top: 1px solid var(--border); }
+
+  /* ── GRID ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+
+  /* ── PROGRESS ── */
+  .progress-bar { height: 4px; background: var(--surface3); border-radius: 100px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 100px; background: var(--accent); transition: width 0.4s ease; }
+
+  /* ── TIMER RING ── */
+  .timer-ring { position: relative; width: 88px; height: 88px; flex-shrink: 0; }
+  .timer-ring svg { transform: rotate(-90deg); }
+  .timer-ring-track { fill: none; stroke: var(--surface3); stroke-width: 5; }
+  .timer-ring-fill { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 0.5s; }
+  .timer-ring-label {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 1.3rem; font-weight: 700; line-height: 1;
+  }
+  .timer-ring-sub { font-size: 0.6rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── OPTION BUTTON ── */
+  .option-btn {
+    width: 100%; text-align: left; background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 0.9rem 1.1rem;
+    cursor: pointer; font-family: var(--sans); font-size: 0.92rem;
+    color: var(--text); transition: all 0.2s; display: flex; align-items: center; gap: 0.9rem;
+  }
+  .option-btn:hover:not(:disabled) { border-color: var(--accent2); background: rgba(43,69,156,0.06); }
+  .option-btn.selected { border-color: var(--accent2); background: rgba(43,69,156,0.12); }
+  .option-btn.correct { border-color: var(--accent4); background: rgba(94,207,181,0.12); }
+  .option-btn.wrong { border-color: var(--red); background: rgba(240,90,90,0.08); }
+  .option-btn.correct-reveal { border-color: var(--accent4); background: rgba(94,207,181,0.08); color: var(--accent4); }
+  .option-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+  .option-letter {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--surface3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.78rem; font-weight: 700; flex-shrink: 0; transition: background 0.2s;
+    font-family: var(--serif);
+  }
+  .selected .option-letter, .option-letter[style*="accent2"] { background: var(--accent2); color: #ffffff; }
+  .correct .option-letter, .correct-reveal .option-letter { background: var(--accent4); color: #17244f; }
+  .wrong .option-letter { background: var(--red); color: #fff; }
+
+  /* ── QUESTION CARD ADMIN ── */
+  .q-card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--r); padding: 1.25rem 1.5rem;
+    margin-bottom: 0.75rem; transition: border-color 0.2s;
+  }
+  .q-card:hover { border-color: rgba(43,69,156,0.45); }
+  .q-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .q-card-body { margin-top: 0.75rem; display: none; }
+  .q-card-body.open { display: block; }
+  .q-num { font-size: 0.75rem; font-weight: 700; color: var(--accent); font-family: var(--serif); }
+
+  /* ── RESULT CARD ── */
+  .score-circle {
+    width: 140px; height: 140px; border-radius: 50%;
+    border: 3px solid var(--border2); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; margin: 0 auto 1.5rem;
+    position: relative;
+  }
+  .score-num { font-family: var(--serif); font-size: 2.4rem; font-weight: 700; }
+  .score-denom { font-size: 0.85rem; color: var(--muted); }
+
+  /* ── STAT ── */
+  .stat { text-align: center; }
+  .stat-val { font-family: var(--serif); font-size: 1.8rem; font-weight: 700; }
+  .stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+  @keyframes pop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .anim-up { animation: fadeUp 0.4s ease both; }
+  .anim-in { animation: fadeIn 0.3s ease both; }
+  .anim-pop { animation: pop 0.35s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+  /* ── PILL NAV ── */
+  .pill-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--border2);
+    font-size: 0.75rem; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; font-family: var(--sans);
+    background: var(--surface2); color: var(--muted);
+  }
+  .pill.answered { background: var(--accent2); color: #ffffff; border-color: var(--accent2); }
+  .pill.current { border-color: var(--accent); color: var(--accent); background: rgba(243,109,40,0.1); }
+  .pill.correct { background: rgba(94,207,181,0.15); border-color: var(--accent4); color: var(--accent4); }
+  .pill.wrong { background: rgba(240,90,90,0.1); border-color: var(--red); color: var(--red); }
+
+  /* ── QUIZ LAYOUT ── */
+  .quiz-layout { display: grid; grid-template-columns: 1fr 260px; gap: 1.5rem; align-items: start; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; } 
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(23,36,79,0.45); backdrop-filter: blur(8px);
+    z-index: 200; display: flex; align-items: center; justify-content: center; padding: 2rem;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--r2); padding: 2rem; max-width: 540px; width: 100%;
+    animation: pop 0.3s cubic-bezier(0.34,1.56,0.64,1) both;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .modal-title { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; margin-bottom: 1.5rem; }
+
+  /* ── TOAST ── */
+  #toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 500; display: flex; flex-direction: column; gap: 0.5rem; }
+  .toast {
+    background: var(--surface3); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 0.75rem 1.25rem;
+    font-size: 0.88rem; animation: fadeUp 0.3s ease;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast.success { border-color: rgba(94,207,181,0.3); }
+  .toast.error { border-color: rgba(240,90,90,0.3); }
+
+  /* ── HERO DECO ── */
+  .hero-grid {
+    position: absolute; inset: 0; overflow: hidden; opacity: 0.04;
+    background-image: linear-gradient(var(--border2) 1px, transparent 1px), linear-gradient(90deg, var(--border2) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+
+  /* Responsive */
+  @media (max-width: 720px) {
+    .quiz-layout { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .sidebar-card { display: none; }
+  }
+
+  /* ── EMPTY STATE ── */
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  .empty-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+</style>
+</head>
+<body>
+
+<div class="glow glow-1"></div>
+<div class="glow glow-2"></div>
+<div class="glow glow-3"></div>
+
+<!-- ===================== LANDING ===================== -->
+<div class="screen active" id="screen-landing" style="position:relative; overflow:hidden;">
+  <div class="hero-grid"></div>
+  <div class="container-sm" style="text-align:center; position:relative; z-index:1;">
+    <div class="anim-up" style="animation-delay:0.05s">
+      <div class="badge badge-purple" style="margin-bottom:1.5rem; display:inline-flex;">
+        <svg width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg>
+        Timed practice quizzes
+      </div>
+    </div>
+    <div class="anim-up" style="animation-delay:0.1s">
+      <h1 class="display" style="margin-bottom:1.25rem;">
+        The smartest way to<br><em>learn & teach.</em>
+      </h1>
+    </div>
+    <div class="anim-up" style="animation-delay:0.18s">
+      <p class="body" style="max-width: 380px; margin: 0 auto 2.5rem;">
+        Build quizzes in minutes, track learner progress in real-time, and ace every topic with timed practice sessions.
+      </p>
+    </div>
+    <div class="anim-up" style="animation-delay:0.25s; display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+      <button class="btn btn-primary btn-lg" onclick="goTo('screen-role')">
+        Get Started
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="btn btn-ghost btn-lg" onclick="demoPreview()">See Demo</button>
+    </div>
+
+    <div class="anim-up" style="animation-delay:0.35s; margin-top: 4rem; display:grid; grid-template-columns:repeat(3,1fr); gap:1rem;">
+      <div class="card glass card-sm" style="text-align:left;">
+        <div style="font-size:1.4rem; margin-bottom:0.5rem;">⏱</div>
+        <div style="font-size:0.88rem; font-weight:600; margin-bottom:2px;">Timed Quizzes</div>
+        <div style="font-size:0.78rem; color:var(--muted);">Per-quiz countdown timer</div>
+      </div>
+      <div class="card glass card-sm" style="text-align:left;">
+        <div style="font-size:1.4rem; margin-bottom:0.5rem;">📊</div>
+        <div style="font-size:0.88rem; font-weight:600; margin-bottom:2px;">Live Results</div>
+        <div style="font-size:0.78rem; color:var(--muted);">Instant score breakdown</div>
+      </div>
+      <div class="card glass card-sm" style="text-align:left;">
+        <div style="font-size:1.4rem; margin-bottom:0.5rem;">🎯</div>
+        <div style="font-size:0.88rem; font-weight:600; margin-bottom:2px;">Custom Topics</div>
+        <div style="font-size:0.78rem; color:var(--muted);">Build any subject</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ROLE SELECT ===================== -->
+<div class="screen" id="screen-role">
+  <div class="container-sm anim-up">
+    <div style="text-align:center; margin-bottom:2.5rem;">
+      <h2 class="heading" style="margin-bottom:0.5rem;">Who are you?</h2>
+      <p class="body">Choose your role to continue</p>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+      <button class="card" onclick="enterAdmin()" style="cursor:pointer; border:none; text-align:left; transition:all 0.2s;" onmouseover="this.style.borderColor='rgba(243,109,40,0.4)'; this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='rgba(43,69,156,0.24)'; this.style.transform='none'">
+        <div style="font-size:2rem; margin-bottom:1rem;">🛠</div>
+        <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem; font-family:var(--serif);">Admin</div>
+        <div class="body" style="font-size:0.82rem;">Create & manage quizzes, add questions, set time limits</div>
+        <div class="badge badge-accent" style="margin-top:1rem;">Educator</div>
+      </button>
+      <button class="card" onclick="enterStudent()" style="cursor:pointer; border:none; text-align:left; transition:all 0.2s;" onmouseover="this.style.borderColor='rgba(43,69,156,0.4)'; this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='rgba(43,69,156,0.24)'; this.style.transform='none'">
+        <div style="font-size:2rem; margin-bottom:1rem;">🎓</div>
+        <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem; font-family:var(--serif);">Student</div>
+        <div class="body" style="font-size:0.82rem;">Take quizzes, track your progress, review answers</div>
+        <div class="badge badge-purple" style="margin-top:1rem;">Learner</div>
+      </button>
+    </div>
+    <div style="text-align:center; margin-top:1.5rem;">
+      <button class="btn btn-ghost btn-sm" onclick="goTo('screen-landing')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ADMIN DASHBOARD ===================== -->
+<div class="screen" id="screen-admin" style="align-items:flex-start; padding-top:80px;">
+  <nav class="nav">
+    <div class="nav-logo"><span class="nav-dot"></span>QuizCraft <span style="color:var(--muted); font-size:0.75rem; font-weight:400; margin-left:4px;">Admin</span></div>
+    <div class="nav-actions">
+      <span class="badge badge-accent">Admin Mode</span>
+      <button class="btn btn-ghost btn-sm" onclick="goTo('screen-role')">Switch Role</button>
+    </div>
+  </nav>
+  <div class="container-lg" id="admin-content" style="padding: 0 0 4rem;">
+    <!-- injected by JS -->
+  </div>
+</div>
+
+<!-- ===================== STUDENT LOBBY ===================== -->
+<div class="screen" id="screen-student">
+  <nav class="nav">
+    <div class="nav-logo"><span class="nav-dot"></span>QuizCraft</div>
+    <div class="nav-actions">
+      <span class="badge badge-purple">Student</span>
+      <button class="btn btn-ghost btn-sm" onclick="goTo('screen-role')">Switch Role</button>
+    </div>
+  </nav>
+  <div class="container anim-up" style="padding-top:80px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <div class="label" style="margin-bottom:0.3rem;">Available quizzes</div>
+        <h2 class="heading">Choose a Quiz</h2>
+      </div>
+    </div>
+    <div id="quiz-list"><!-- injected --></div>
+  </div>
+</div>
+
+<!-- ===================== QUIZ SCREEN ===================== -->
+<div class="screen" id="screen-quiz" style="align-items:flex-start; padding-top:80px;">
+  <nav class="nav">
+    <div class="nav-logo"><span class="nav-dot"></span><span id="quiz-nav-title">Quiz</span></div>
+    <div class="nav-actions">
+      <button class="btn btn-ghost btn-sm" onclick="confirmQuit()">Quit</button>
+    </div>
+  </nav>
+  <div class="container-lg" style="padding-bottom: 4rem;">
+    <div class="quiz-layout">
+      <!-- Main -->
+      <div>
+        <!-- Progress -->
+        <div style="margin-bottom:1.5rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+            <span id="q-progress-label" class="label">Question 1 of 5</span>
+            <span id="q-progress-pct" style="font-size:0.82rem; color:var(--muted);">0%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="q-progress-bar" style="width:0%"></div></div>
+        </div>
+
+        <!-- Question Card -->
+        <div class="card anim-up" id="q-card" style="margin-bottom:1rem;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem;">
+            <span class="badge badge-purple" id="q-topic">Topic</span>
+            <span class="badge badge-yellow" id="q-difficulty">Medium</span>
+          </div>
+          <p style="font-size:1.15rem; font-weight:500; line-height:1.55; margin-bottom:1.5rem; font-family:var(--serif);" id="q-text">Question text here</p>
+          <div id="q-options" style="display:flex; flex-direction:column; gap:0.6rem;"></div>
+        </div>
+
+        <!-- Explanation -->
+        <div id="q-explanation" class="card" style="display:none; border-color:rgba(94,207,181,0.25); background:rgba(94,207,181,0.05);">
+          <div class="label" style="color:var(--accent4); margin-bottom:0.5rem;">Explanation</div>
+          <p id="q-explanation-text" style="font-size:0.9rem; line-height:1.7; color:var(--muted);"></p>
+        </div>
+
+        <!-- Controls -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1.25rem; flex-wrap:wrap; gap:0.75rem;">
+          <button class="btn btn-secondary btn-sm" onclick="prevQ()" id="btn-prev">← Previous</button>
+          <button class="btn btn-primary" onclick="nextQ()" id="btn-next">Next Question →</button>
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <div class="sidebar-card">
+        <!-- Timer -->
+        <div class="card" style="margin-bottom:1rem; text-align:center;">
+          <div class="label" style="margin-bottom:0.75rem;">Time Remaining</div>
+          <div style="display:flex; justify-content:center;">
+            <div class="timer-ring">
+              <svg width="88" height="88" viewBox="0 0 88 88">
+                <circle class="timer-ring-track" cx="44" cy="44" r="38"/>
+                <circle class="timer-ring-fill" id="timer-circle" cx="44" cy="44" r="38"
+                  stroke="var(--accent)"
+                  stroke-dasharray="238.76"
+                  stroke-dashoffset="0"/>
+              </svg>
+              <div class="timer-ring-label">
+                <span id="timer-display">--:--</span>
+                <span class="timer-ring-sub">remaining</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Question Nav -->
+        <div class="card">
+          <div class="label" style="margin-bottom:0.75rem;">Questions</div>
+          <div class="pill-nav" id="pill-nav"></div>
+          <div class="divider"></div>
+          <button class="btn btn-primary" style="width:100%;" onclick="submitQuiz()">Submit Quiz ✓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== RESULTS SCREEN ===================== -->
+<div class="screen" id="screen-result" style="padding-top:80px; align-items:flex-start;">
+  <nav class="nav">
+    <div class="nav-logo"><span class="nav-dot"></span>QuizCraft</div>
+  </nav>
+  <div class="container anim-up" style="padding-bottom:4rem;">
+    <div id="result-content"></div>
+  </div>
+</div>
+
+<!-- ===================== MODAL ===================== -->
+<div id="modal-backdrop" class="modal-backdrop" style="display:none;" onclick="closeModal(event)">
+  <div class="modal" id="modal-box">
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<!-- ===================== TOAST ===================== -->
+<div id="toast-container"></div>
+
+<script>
+// ============================================================
+//  DATA STORE
+// ============================================================
+const LETTERS = ['A','B','C','D'];
+const DIFF = { easy:'Easy', medium:'Medium', hard:'Hard' };
+
+let store = {
+  quizzes: [
+    {
+      id: 'q1',
+      title: 'JavaScript Fundamentals',
+      topic: 'Programming',
+      description: 'Test your knowledge of core JS concepts including closures, hoisting, and async patterns.',
+      timeLimit: 10, // minutes
+      difficulty: 'medium',
+      questions: [
+        { id:1, text:'What does `typeof null` return in JavaScript?', options:['null','undefined','object','boolean'], correct:2, explanation:'This is a famous JavaScript quirk. `typeof null` returns "object" due to a legacy bug in the original JS implementation.' },
+        { id:2, text:'Which method is used to remove the last element from an array?', options:['shift()','splice()','pop()','slice()'], correct:2, explanation:'`pop()` removes and returns the last element of an array. `shift()` removes the first element.' },
+        { id:3, text:'What is a closure in JavaScript?', options:['A way to close browser windows','A function that remembers variables from its outer scope','A method to close database connections','An error handling mechanism'], correct:1, explanation:'A closure is a function that retains access to variables in its lexical scope even after the outer function has returned.' },
+        { id:4, text:'What will `0.1 + 0.2 === 0.3` evaluate to?', options:['true','false','undefined','NaN'], correct:1, explanation:'Due to floating-point precision issues, 0.1 + 0.2 evaluates to 0.30000000000000004, not exactly 0.3, so the comparison is false.' },
+        { id:5, text:'Which keyword declares a block-scoped variable?', options:['var','let','function','this'], correct:1, explanation:'`let` (and `const`) are block-scoped. `var` is function-scoped and can lead to unexpected behavior.' },
+      ]
+    },
+    {
+      id: 'q2',
+      title: 'CSS Mastery',
+      topic: 'Web Design',
+      description: 'Dive deep into CSS layout, specificity, animations, and modern features.',
+      timeLimit: 8,
+      difficulty: 'hard',
+      questions: [
+        { id:1, text:'What CSS property controls the stacking order of elements?', options:['stack-order','layer','z-index','depth'], correct:2, explanation:'`z-index` controls the stacking order along the z-axis. Higher values appear on top, but only on positioned elements.' },
+        { id:2, text:'Which value of `display` makes children into flex items?', options:['block','inline-flex','flex','grid'], correct:2, explanation:'`display: flex` turns an element into a flex container, making its direct children flex items.' },
+        { id:3, text:'What does the CSS `::before` pseudo-element do?', options:['Targets the first child element','Inserts content before the element\'s content','Applies styles before other rules','Selects the previous sibling'], correct:1, explanation:'`::before` creates a pseudo-element that is the first child of the selected element, often used for decorative content.' },
+        { id:4, text:'Which unit is relative to the root element\'s font size?', options:['em','rem','vh','%'], correct:1, explanation:'`rem` (root em) is relative to the font-size of the root `<html>` element, making it predictable across the document.' },
+      ]
+    },
+    {
+      id: 'q3',
+      title: 'World Geography',
+      topic: 'General Knowledge',
+      description: 'How well do you know the world? Test your geography IQ with this quick quiz!',
+      timeLimit: 5,
+      difficulty: 'easy',
+      questions: [
+        { id:1, text:'What is the capital city of Australia?', options:['Sydney','Melbourne','Canberra','Brisbane'], correct:2, explanation:'Canberra is Australia\'s capital. Many people guess Sydney, but the capital was purpose-built as a compromise between Sydney and Melbourne.' },
+        { id:2, text:'Which is the largest ocean on Earth?', options:['Atlantic','Indian','Arctic','Pacific'], correct:3, explanation:'The Pacific Ocean is the largest, covering about 165 million square kilometers — more than all land areas combined.' },
+        { id:3, text:'The Amazon River primarily flows through which country?', options:['Colombia','Peru','Brazil','Venezuela'], correct:2, explanation:'About 60% of the Amazon basin lies within Brazil. The river itself flows mostly through Brazil before emptying into the Atlantic.' },
+      ]
+    }
+  ],
+  userAnswers: {},
+  currentQuiz: null,
+  currentQ: 0,
+  timerInterval: null,
+  timerSecondsLeft: 0,
+  timerTotal: 0,
+};
+
+// ============================================================
+//  NAVIGATION
+// ============================================================
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const screen = document.getElementById(screenId);
+  screen.classList.add('active');
+  screen.querySelectorAll('.anim-up, .anim-pop, .anim-in').forEach(el => {
+    el.style.animation = 'none';
+    el.offsetHeight;
+    el.style.animation = '';
+  });
+}
+
+function enterAdmin() {
+  goTo('screen-admin');
+  renderAdminDashboard();
+}
+
+function enterStudent() {
+  goTo('screen-student');
+  renderStudentLobby();
+}
+
+function demoPreview() {
+  store.currentQuiz = store.quizzes[0];
+  startQuiz();
+}
+
+// ============================================================
+//  ADMIN DASHBOARD
+// ============================================================
+function renderAdminDashboard() {
+  const el = document.getElementById('admin-content');
+
+  const totalQ = store.quizzes.reduce((a,q) => a + q.questions.length, 0);
+
+  el.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <div class="label" style="margin-bottom:0.3rem;">Dashboard</div>
+        <h2 class="heading">My Quizzes</h2>
+      </div>
+      <button class="btn btn-primary" onclick="openCreateQuiz()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        New Quiz
+      </button>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:2rem;">
+      <div class="card card-sm">
+        <div class="label" style="margin-bottom:0.4rem;">Total Quizzes</div>
+        <div class="stat-val">${store.quizzes.length}</div>
+      </div>
+      <div class="card card-sm">
+        <div class="label" style="margin-bottom:0.4rem;">Total Questions</div>
+        <div class="stat-val">${totalQ}</div>
+      </div>
+      <div class="card card-sm">
+        <div class="label" style="margin-bottom:0.4rem;">Topics Covered</div>
+        <div class="stat-val">${new Set(store.quizzes.map(q=>q.topic)).size}</div>
+      </div>
+    </div>
+
+    <div id="quiz-cards-admin">
+      ${store.quizzes.map(renderAdminQuizCard).join('')}
+    </div>
+  `;
+}
+
+function renderAdminQuizCard(quiz) {
+  const diffBadge = quiz.difficulty === 'easy'
+    ? 'badge-green' : quiz.difficulty === 'hard' ? 'badge-red' : 'badge-yellow';
+  return `
+    <div class="card" style="margin-bottom:1rem;">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+        <div style="flex:1; min-width:200px;">
+          <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.4rem; flex-wrap:wrap;">
+            <span class="badge badge-purple">${quiz.topic}</span>
+            <span class="badge ${diffBadge}">${DIFF[quiz.difficulty]}</span>
+            <span style="font-size:0.78rem; color:var(--muted);">⏱ ${quiz.timeLimit} min</span>
+          </div>
+          <h3 style="font-size:1.1rem; font-weight:600; font-family:var(--serif); margin-bottom:0.3rem;">${quiz.title}</h3>
+          <p style="font-size:0.85rem; color:var(--muted); line-height:1.6;">${quiz.description}</p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-shrink:0;">
+          <button class="btn btn-secondary btn-sm" onclick="openEditQuiz('${quiz.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteQuiz('${quiz.id}')">Delete</button>
+        </div>
+      </div>
+
+      <!-- Questions -->
+      <div style="margin-top:1.25rem; border-top:1px solid var(--border); padding-top:1.25rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.75rem;">
+          <span class="label">${quiz.questions.length} Questions</span>
+          <button class="btn btn-ghost btn-sm" onclick="openAddQuestion('${quiz.id}')">+ Add Question</button>
+        </div>
+        <div id="q-list-${quiz.id}">
+          ${quiz.questions.map((q,i) => renderQuestionRow(q, i, quiz.id)).join('')}
+        </div>
+        ${quiz.questions.length === 0 ? `<div class="empty"><div class="empty-icon">📋</div><div>No questions yet. Add your first question!</div></div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderQuestionRow(q, i, quizId) {
+  return `
+    <div class="q-card">
+      <div class="q-card-header">
+        <div style="flex:1;">
+          <span class="q-num">Q${i+1}</span>
+          <p style="font-size:0.9rem; margin-top:2px; line-height:1.5;">${q.text}</p>
+        </div>
+        <div style="display:flex; gap:0.4rem; flex-shrink:0;">
+          <button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${quizId}', ${q.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteQuestion('${quizId}', ${q.id})">✕</button>
+        </div>
+      </div>
+      <div style="margin-top:0.6rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+        ${q.options.map((opt,idx) => `<span style="font-size:0.78rem; padding:3px 8px; border-radius:6px; background:${idx===q.correct?'rgba(94,207,181,0.15)':'var(--surface2)'}; color:${idx===q.correct?'var(--accent4)':'var(--muted)'}; border:1px solid ${idx===q.correct?'rgba(94,207,181,0.3)':'var(--border)'};">${LETTERS[idx]}. ${opt}</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================
+//  QUIZ CRUD MODALS
+// ============================================================
+function openCreateQuiz() {
+  openModal(`
+    <div class="modal-title">Create New Quiz</div>
+    <div class="form-group"><label class="form-label">Quiz Title</label><input class="form-input" id="f-title" placeholder="e.g. Python Basics"/></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Topic</label><input class="form-input" id="f-topic" placeholder="e.g. Programming"/></div>
+      <div class="form-group"><label class="form-label">Time Limit (min)</label><input class="form-input" id="f-time" type="number" min="1" max="120" value="10"/></div>
+    </div>
+    <div class="form-group"><label class="form-label">Difficulty</label>
+      <select class="form-select" id="f-diff">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="f-desc" placeholder="Brief description of the quiz…"></textarea></div>
+    <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNewQuiz()">Create Quiz</button>
+    </div>
+  `);
+}
+
+function saveNewQuiz() {
+  const title = v('f-title'), topic = v('f-topic'), time = parseInt(v('f-time')), diff = v('f-diff'), desc = v('f-desc');
+  if (!title || !topic) return toast('Please fill in all required fields','error');
+  store.quizzes.push({ id: 'q'+Date.now(), title, topic, description:desc, timeLimit:time||10, difficulty:diff, questions:[] });
+  closeModal();
+  renderAdminDashboard();
+  toast('Quiz created! Now add some questions.','success');
+}
+
+function openEditQuiz(qid) {
+  const quiz = store.quizzes.find(q=>q.id===qid);
+  openModal(`
+    <div class="modal-title">Edit Quiz</div>
+    <div class="form-group"><label class="form-label">Quiz Title</label><input class="form-input" id="f-title" value="${quiz.title}"/></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Topic</label><input class="form-input" id="f-topic" value="${quiz.topic}"/></div>
+      <div class="form-group"><label class="form-label">Time Limit (min)</label><input class="form-input" id="f-time" type="number" value="${quiz.timeLimit}"/></div>
+    </div>
+    <div class="form-group"><label class="form-label">Difficulty</label>
+      <select class="form-select" id="f-diff">
+        <option value="easy" ${quiz.difficulty==='easy'?'selected':''}>Easy</option>
+        <option value="medium" ${quiz.difficulty==='medium'?'selected':''}>Medium</option>
+        <option value="hard" ${quiz.difficulty==='hard'?'selected':''}>Hard</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="f-desc">${quiz.description}</textarea></div>
+    <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditQuiz('${qid}')">Save Changes</button>
+    </div>
+  `);
+}
+
+function saveEditQuiz(qid) {
+  const quiz = store.quizzes.find(q=>q.id===qid);
+  quiz.title = v('f-title'); quiz.topic = v('f-topic'); quiz.timeLimit = parseInt(v('f-time'));
+  quiz.difficulty = v('f-diff'); quiz.description = v('f-desc');
+  closeModal(); renderAdminDashboard(); toast('Quiz updated!','success');
+}
+
+function deleteQuiz(qid) {
+  openModal(`
+    <div class="modal-title">Delete Quiz?</div>
+    <p class="body" style="margin-bottom:1.5rem;">This will permanently delete the quiz and all its questions. This action cannot be undone.</p>
+    <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDeleteQuiz('${qid}')">Delete</button>
+    </div>
+  `);
+}
+
+function confirmDeleteQuiz(qid) {
+  store.quizzes = store.quizzes.filter(q=>q.id!==qid);
+  closeModal(); renderAdminDashboard(); toast('Quiz deleted.','success');
+}
+
+// ============================================================
+//  QUESTION CRUD
+// ============================================================
+function openAddQuestion(quizId) {
+  openModal(questionForm(quizId, null));
+}
+
+function openEditQuestion(quizId, qId) {
+  const quiz = store.quizzes.find(q=>q.id===quizId);
+  const question = quiz.questions.find(q=>q.id===qId);
+  openModal(questionForm(quizId, question));
+}
+
+function questionForm(quizId, existing) {
+  const opts = existing ? existing.options : ['','','',''];
+  const correct = existing ? existing.correct : 0;
+  return `
+    <div class="modal-title">${existing ? 'Edit Question' : 'Add Question'}</div>
+    <div class="form-group">
+      <label class="form-label">Question Text</label>
+      <textarea class="form-textarea" id="qf-text" style="min-height:70px;">${existing ? existing.text : ''}</textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Answer Options — click the dot to mark correct answer</label>
+      ${opts.map((opt,i) => `
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:0.5rem;">
+          <button onclick="setCorrect(${i})" id="correct-dot-${i}" style="width:22px;height:22px;border-radius:50%;border:2px solid ${i===correct?'var(--accent)':'var(--border2)'};background:${i===correct?'var(--accent)':'transparent'};cursor:pointer;flex-shrink:0;transition:all 0.2s;" title="Mark as correct"></button>
+          <input class="form-input" id="qf-opt-${i}" value="${opt}" placeholder="Option ${LETTERS[i]}…"/>
+        </div>
+      `).join('')}
+      <input type="hidden" id="qf-correct" value="${correct}"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Explanation (optional)</label>
+      <textarea class="form-textarea" id="qf-explanation" style="min-height:60px;">${existing ? (existing.explanation||'') : ''}</textarea>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveQuestion('${quizId}', ${existing ? existing.id : 'null'})">${existing ? 'Save Changes' : 'Add Question'}</button>
+    </div>
+  `;
+}
+
+function setCorrect(i) {
+  document.getElementById('qf-correct').value = i;
+  for (let j=0;j<4;j++) {
+    const btn = document.getElementById(`correct-dot-${j}`);
+    if (btn) { btn.style.background = j===i?'var(--accent)':'transparent'; btn.style.borderColor = j===i?'var(--accent)':'var(--border2)'; }
+  }
+}
+
+function saveQuestion(quizId, qId) {
+  const quiz = store.quizzes.find(q=>q.id===quizId);
+  const text = v('qf-text');
+  const options = [v('qf-opt-0'),v('qf-opt-1'),v('qf-opt-2'),v('qf-opt-3')];
+  const correct = parseInt(v('qf-correct'));
+  const explanation = v('qf-explanation');
+  if (!text || options.some(o=>!o)) return toast('Please fill in the question and all 4 options','error');
+  if (qId === null) {
+    const newId = quiz.questions.length ? Math.max(...quiz.questions.map(q=>q.id)) + 1 : 1;
+    quiz.questions.push({ id:newId, text, options, correct, explanation });
+    toast('Question added!','success');
+  } else {
+    const q = quiz.questions.find(q=>q.id===qId);
+    Object.assign(q, { text, options, correct, explanation });
+    toast('Question updated!','success');
+  }
+  closeModal(); renderAdminDashboard();
+}
+
+function deleteQuestion(quizId, qId) {
+  const quiz = store.quizzes.find(q=>q.id===quizId);
+  quiz.questions = quiz.questions.filter(q=>q.id!==qId);
+  renderAdminDashboard(); toast('Question removed.','success');
+}
+
+// ============================================================
+//  STUDENT LOBBY
+// ============================================================
+function renderStudentLobby() {
+  const el = document.getElementById('quiz-list');
+  if (!store.quizzes.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📋</div><p>No quizzes available. Ask your admin to create some!</p></div>`;
+    return;
+  }
+  el.innerHTML = store.quizzes.map(quiz => {
+    const diffBadge = quiz.difficulty === 'easy' ? 'badge-green' : quiz.difficulty === 'hard' ? 'badge-red' : 'badge-yellow';
+    return `
+      <div class="card" style="margin-bottom:1rem; display:flex; align-items:center; gap:1.5rem; flex-wrap:wrap;">
+        <div style="flex:1; min-width:200px;">
+          <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.4rem; flex-wrap:wrap;">
+            <span class="badge badge-purple">${quiz.topic}</span>
+            <span class="badge ${diffBadge}">${DIFF[quiz.difficulty]}</span>
+          </div>
+          <h3 style="font-family:var(--serif); font-size:1.1rem; font-weight:600; margin-bottom:0.3rem;">${quiz.title}</h3>
+          <p style="font-size:0.85rem; color:var(--muted); line-height:1.6; margin-bottom:0.75rem;">${quiz.description}</p>
+          <div style="display:flex; gap:1rem; font-size:0.82rem; color:var(--muted);">
+            <span>📝 ${quiz.questions.length} questions</span>
+            <span>⏱ ${quiz.timeLimit} min</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="startQuizById('${quiz.id}')" ${quiz.questions.length===0?'disabled title="No questions yet"':''}>
+          Start Quiz →
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================
+//  QUIZ ENGINE
+// ============================================================
+function startQuizById(qid) {
+  store.currentQuiz = store.quizzes.find(q=>q.id===qid);
+  startQuiz();
+}
+
+function startQuiz() {
+  const quiz = store.currentQuiz;
+  store.userAnswers = {};
+  store.currentQ = 0;
+  goTo('screen-quiz');
+  document.getElementById('quiz-nav-title').textContent = quiz.title;
+  renderPillNav();
+  renderQuestion();
+  startTimer(quiz.timeLimit * 60);
+}
+
+function renderQuestion() {
+  const quiz = store.currentQuiz;
+  const q = quiz.questions[store.currentQ];
+  const total = quiz.questions.length;
+  const pct = Math.round((store.currentQ / total) * 100);
+
+  document.getElementById('q-progress-label').textContent = `Question ${store.currentQ+1} of ${total}`;
+  document.getElementById('q-progress-pct').textContent = pct + '%';
+  document.getElementById('q-progress-bar').style.width = pct + '%';
+  document.getElementById('q-topic').textContent = quiz.topic;
+  document.getElementById('q-difficulty').textContent = DIFF[quiz.difficulty];
+  document.getElementById('q-text').textContent = q.text;
+  document.getElementById('q-explanation').style.display = 'none';
+  document.getElementById('btn-prev').style.visibility = store.currentQ === 0 ? 'hidden' : 'visible';
+  document.getElementById('btn-next').textContent = store.currentQ === total-1 ? 'Submit Quiz ✓' : 'Next Question →';
+  document.getElementById('btn-next').onclick = store.currentQ === total-1 ? submitQuiz : nextQ;
+
+  const optEl = document.getElementById('q-options');
+  optEl.innerHTML = q.options.map((opt,i) => `
+    <button class="option-btn ${store.userAnswers[q.id]===i?'selected':''}" onclick="selectOption(${i})" id="opt-${i}">
+      <span class="option-letter">${LETTERS[i]}</span>
+      <span>${opt}</span>
+    </button>
+  `).join('');
+
+  // Animate card
+  const card = document.getElementById('q-card');
+  card.style.animation = 'none'; card.offsetHeight; card.style.animation = 'fadeUp 0.3s ease both';
+  updatePills();
+}
+
+function selectOption(i) {
+  const q = store.currentQuiz.questions[store.currentQ];
+  store.userAnswers[q.id] = i;
+  document.querySelectorAll('.option-btn').forEach((btn,idx) => {
+    btn.classList.toggle('selected', idx===i);
+    btn.querySelector('.option-letter').style.background = idx===i ? 'var(--accent2)' : '';
+  });
+  updatePills();
+}
+
+function nextQ() {
+  if (store.currentQ < store.currentQuiz.questions.length - 1) {
+    store.currentQ++;
+    renderQuestion();
+  }
+}
+function prevQ() {
+  if (store.currentQ > 0) { store.currentQ--; renderQuestion(); }
+}
+
+function renderPillNav() {
+  const el = document.getElementById('pill-nav');
+  el.innerHTML = store.currentQuiz.questions.map((q,i) => `
+    <button class="pill" id="pill-${i}" onclick="jumpTo(${i})">${i+1}</button>
+  `).join('');
+}
+function updatePills() {
+  store.currentQuiz.questions.forEach((q,i) => {
+    const pill = document.getElementById(`pill-${i}`);
+    if (!pill) return;
+    pill.className = 'pill';
+    if (i === store.currentQ) pill.classList.add('current');
+    else if (store.userAnswers[q.id] !== undefined) pill.classList.add('answered');
+  });
+}
+function jumpTo(i) { store.currentQ = i; renderQuestion(); }
+
+// ============================================================
+//  TIMER
+// ============================================================
+function startTimer(seconds) {
+  if (store.timerInterval) clearInterval(store.timerInterval);
+  store.timerSecondsLeft = seconds;
+  store.timerTotal = seconds;
+  updateTimerDisplay();
+  store.timerInterval = setInterval(() => {
+    store.timerSecondsLeft--;
+    updateTimerDisplay();
+    if (store.timerSecondsLeft <= 0) { clearInterval(store.timerInterval); submitQuiz(true); }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const s = store.timerSecondsLeft;
+  const m = Math.floor(s/60), sec = s%60;
+  const display = document.getElementById('timer-display');
+  const circle = document.getElementById('timer-circle');
+  if (!display || !circle) return;
+  display.textContent = `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  const ratio = s / store.timerTotal;
+  const circum = 238.76;
+  circle.style.strokeDashoffset = circum * (1-ratio);
+  const color = ratio > 0.5 ? 'var(--accent)' : ratio > 0.25 ? 'var(--yellow)' : 'var(--red)';
+  circle.style.stroke = color;
+  if (display) display.style.color = ratio <= 0.25 ? 'var(--red)' : 'var(--text)';
+}
+
+function stopTimer() { if (store.timerInterval) { clearInterval(store.timerInterval); store.timerInterval = null; } }
+
+// ============================================================
+//  QUIZ SUBMIT & RESULTS
+// ============================================================
+function confirmQuit() {
+  openModal(`
+    <div class="modal-title">Quit Quiz?</div>
+    <p class="body" style="margin-bottom:1.5rem;">Your progress will be lost. Are you sure?</p>
+    <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
+      <button class="btn btn-ghost" onclick="closeModal()">Continue Quiz</button>
+      <button class="btn btn-danger" onclick="closeModal(); stopTimer(); goTo('screen-student'); renderStudentLobby();">Quit</button>
+    </div>
+  `);
+}
+
+function submitQuiz(timeout = false) {
+  stopTimer();
+  const quiz = store.currentQuiz;
+  const questions = quiz.questions;
+  let correct = 0;
+  const results = questions.map(q => {
+    const userAns = store.userAnswers[q.id];
+    const isCorrect = userAns === q.correct;
+    if (isCorrect) correct++;
+    return { ...q, userAnswer: userAns, isCorrect };
+  });
+  const score = Math.round((correct / questions.length) * 100);
+  const timeTaken = quiz.timeLimit * 60 - store.timerSecondsLeft;
+  renderResults(results, correct, score, timeTaken, timeout);
+}
+
+function renderResults(results, correct, score, timeTaken, timeout) {
+  goTo('screen-result');
+  const min = Math.floor(timeTaken/60), sec = timeTaken%60;
+  const grade = score >= 90 ? { label:'Excellent!', color:'var(--accent)', emoji:'🏆' }
+    : score >= 75 ? { label:'Great Job!', color:'var(--accent4)', emoji:'🎉' }
+    : score >= 50 ? { label:'Good Try!', color:'var(--yellow)', emoji:'👍' }
+    : { label:'Keep Practicing', color:'var(--red)', emoji:'💪' };
+
+  const el = document.getElementById('result-content');
+  el.innerHTML = `
+    <div style="text-align:center; margin-bottom:2.5rem;">
+      ${timeout ? '<div class="badge badge-red" style="margin-bottom:1rem; display:inline-flex;">⏰ Time\'s up!</div>' : ''}
+      <div class="score-circle" style="border-color:${grade.color}40; box-shadow:0 0 40px ${grade.color}20;">
+        <div style="font-size:2rem; margin-bottom:2px;">${grade.emoji}</div>
+        <div class="score-num" style="color:${grade.color};">${score}%</div>
+        <div class="score-denom">${correct}/${results.length}</div>
+      </div>
+      <h2 class="heading" style="margin-bottom:0.4rem;">${grade.label}</h2>
+      <p class="body">on <strong style="color:var(--text);">${store.currentQuiz.title}</strong></p>
+
+      <div class="grid-3" style="max-width:440px; margin:1.5rem auto;">
+        <div class="stat"><div class="stat-val" style="color:var(--accent4);">${correct}</div><div class="stat-label">Correct</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--red);">${results.length-correct}</div><div class="stat-label">Wrong</div></div>
+        <div class="stat"><div class="stat-val">${min}:${String(sec).padStart(2,'0')}</div><div class="stat-label">Time taken</div></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="label" style="margin-bottom:1rem;">Answer Review</div>
+      <div style="display:flex; flex-direction:column; gap:1rem;">
+        ${results.map((r,i) => `
+          <div style="padding-bottom:1rem; ${i<results.length-1?'border-bottom:1px solid var(--border);':''}">
+            <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.5rem;">
+              <span style="font-size:0.75rem; font-weight:700; color:var(--muted); font-family:var(--serif);">Q${i+1}</span>
+              <span class="badge ${r.isCorrect?'badge-green':'badge-red'}">${r.isCorrect?'✓ Correct':'✗ Wrong'}</span>
+              ${r.userAnswer === undefined ? '<span class="badge badge-yellow">Skipped</span>' : ''}
+            </div>
+            <p style="font-size:0.9rem; font-weight:500; margin-bottom:0.6rem; line-height:1.5;">${r.text}</p>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              ${r.options.map((opt,idx) => `
+                <span style="font-size:0.78rem; padding:4px 10px; border-radius:8px; background:${
+                  idx===r.correct ? 'rgba(94,207,181,0.15)' : (idx===r.userAnswer && !r.isCorrect ? 'rgba(240,90,90,0.1)' : 'var(--surface2)')
+                }; color:${
+                  idx===r.correct ? 'var(--accent4)' : (idx===r.userAnswer && !r.isCorrect ? 'var(--red)' : 'var(--muted)')
+                }; border:1px solid ${
+                  idx===r.correct ? 'rgba(94,207,181,0.3)' : (idx===r.userAnswer && !r.isCorrect ? 'rgba(240,90,90,0.2)' : 'var(--border)')
+                };">
+                  ${idx===r.correct?'✓ ':''}${idx===r.userAnswer && !r.isCorrect?'✗ ':''}${LETTERS[idx]}. ${opt}
+                </span>
+              `).join('')}
+            </div>
+            ${r.explanation ? `<div style="margin-top:0.6rem; padding:0.6rem 0.8rem; border-radius:8px; background:rgba(94,207,181,0.05); border:1px solid rgba(94,207,181,0.15); font-size:0.82rem; color:var(--muted); line-height:1.6;"><strong style="color:var(--accent4);">💡 </strong>${r.explanation}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; justify-content:center;">
+      <button class="btn btn-primary btn-lg" onclick="retryQuiz()">Retry Quiz</button>
+      <button class="btn btn-secondary btn-lg" onclick="goTo('screen-student'); renderStudentLobby();">All Quizzes</button>
+    </div>
+  `;
+}
+
+function retryQuiz() { startQuiz(); }
+
+// ============================================================
+//  MODAL
+// ============================================================
+function openModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-backdrop').style.display = 'flex';
+}
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-backdrop')) {
+    document.getElementById('modal-backdrop').style.display = 'none';
+  }
+}
+
+// ============================================================
+//  TOAST
+// ============================================================
+function toast(msg, type='success') {
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type==='success'?'✓':'⚠'}</span> ${msg}`;
+  container.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s'; setTimeout(()=>t.remove(), 300); }, 2800);
+}
+
+// ============================================================
+//  UTILS
+// ============================================================
+function v(id) { return document.getElementById(id)?.value?.trim() || ''; }
+</script>
+</body>
+</html>
+  
